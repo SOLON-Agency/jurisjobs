@@ -185,7 +185,7 @@ TEST and PROD currently share one Supabase project (`uccivcdtfpevtykirkuw`), so 
 
 | Secret | Used by |
 |--------|---------|
-| `EDGE_PREFER_LEGACY_KEYS` (optional) | Rollback lever: `1` makes Edge Functions use the legacy API keys instead of the new ones |
+| `EDGE_USE_NEW_KEYS` (optional) | Opt-in: `1` / `true` / `yes` / `on` (case-insensitive, trimmed) makes Edge Functions **send** new API keys; unset = legacy keys when present. No effect after legacy keys are revoked |
 | `CRON_SECRET` | Scheduled Edge Functions |
 | `RESEND_API_KEY` / `RESEND_FROM` | Email channel |
 | `NEXT_PUBLIC_SITE_URL` | Link builders in emails |
@@ -193,7 +193,9 @@ TEST and PROD currently share one Supabase project (`uccivcdtfpevtykirkuw`), so 
 
 ### Supabase API keys (injected, not custom secrets)
 
-The `SUPABASE_` prefix is reserved: `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEYS` and `SUPABASE_PUBLISHABLE_KEYS` can **not** be set with `supabase secrets set` or in the Dashboard — Supabase injects them into every Edge Function. Functions read them only through `supabase/functions/_shared/keys.ts`, which prefers the new `sb_secret_` / `sb_publishable_` keys (the `default` entry of the JSON dictionaries) and falls back to the legacy `service_role` / `anon` keys. To rotate the secret key, create/rotate it in Dashboard → Settings → API Keys; no Edge secret needs to be edited.
+The `SUPABASE_` prefix is reserved: `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEYS` and `SUPABASE_PUBLISHABLE_KEYS` can **not** be set with `supabase secrets set` or in the Dashboard — Supabase injects them into every Edge Function. Functions read them only through `supabase/functions/_shared/keys.ts`: **outbound** calls default to legacy keys; set `EDGE_USE_NEW_KEYS` to opt into new keys. **Inbound** auth accepts legacy Bearer, legacy in `apikey`, and any named `sb_secret_` entry in `apikey` or Bearer (`isInternalCaller`). To rotate the secret key, create/rotate it in Dashboard → Settings → API Keys; no Edge secret needs to be edited.
+
+**Post-deploy manual probes (unauthenticated `POST`, expect `401`, not `500`):** `send-browser`, `send-sms`, `notifications-daily-digest`, `notifications-profile-nudge`, `notifications-job-expiry-tomorrow`, `notifications-matchmaking`, `notifications-release-detect`, `unclaimed-companies-nudge`. These functions use `verify_jwt = false` at the gateway and enforce auth inside the handler; `scripts/deploy-edge-functions.js` must pass `--no-verify-jwt` for each (see `src/__tests__/deploy-edge-functions.test.ts`).
 
 ### Secrets leaving Vercel
 

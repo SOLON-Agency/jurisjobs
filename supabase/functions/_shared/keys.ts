@@ -8,12 +8,18 @@
  *   - SUPABASE_SERVICE_ROLE_KEY  legacy `service_role` JWT (deprecated)
  *   - SUPABASE_ANON_KEY          legacy `anon` JWT (deprecated)
  *
- * New keys are preferred; the legacy keys are the fallback, so the functions
- * work before, during and after the move to the new keys.
+ * **Outbound (sending):** legacy keys are the safe default so deploy order never
+ * breaks function-to-function calls. Set custom secret `EDGE_USE_NEW_KEYS` to an
+ * opt-in value (`1`, `true`, `yes`, `on`, case-insensitive, trimmed) to prefer
+ * the new `sb_secret_` / `sb_publishable_` keys when present. If legacy keys are
+ * missing (after revocation), new keys are used automatically. The flag has no
+ * effect once legacy keys are gone.
  *
- * Optional rollback lever (a normal custom secret, read on every request, no
- * redeploy needed): `EDGE_PREFER_LEGACY_KEYS=1` makes outgoing calls use the
- * legacy keys even when new keys exist. Incoming calls accept both either way.
+ * **Inbound (accepting):** `isInternalCaller` accepts the legacy key as
+ * `Authorization: Bearer …`, any named `sb_secret_` entry in `apikey` or Bearer,
+ * and (widened vs gateway-only Bearer) the legacy key in `apikey` too — so
+ * callers are not rejected during migration. User JWTs and publishable/anon
+ * keys never match.
  *
  * Never log a key. Nothing in this file prints one.
  */
@@ -33,8 +39,13 @@ function parseKeyDict(raw: string | undefined, prefix: string): { name: string; 
     const parsed: unknown = JSON.parse(raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return [];
     return Object.entries(parsed as Record<string, unknown>)
-      .filter(([, v]) => typeof v === "string" && (v as string).trim() !== "" && (v as string).startsWith(prefix))
-      .map(([name, v]) => ({ name, key: (v as string).trim() }));
+      .map(([name, v]) => {
+        if (typeof v !== "string") return null;
+        const key = v.trim();
+        if (key === "" || !key.startsWith(prefix)) return null;
+        return { name, key };
+      })
+      .filter((e): e is { name: string; key: string } => e !== null);
   } catch {
     return [];
   }
@@ -45,32 +56,33 @@ function pickDefault(entries: { name: string; key: string }[]): string {
   return (entries.find((e) => e.name === "default") ?? entries[0])?.key ?? "";
 }
 
-function preferLegacy(env: EnvGetter): boolean {
-  const v = env("EDGE_PREFER_LEGACY_KEYS")?.trim().toLowerCase();
-  return v === "1" || v === "true";
+/** True when outgoing calls should prefer new keys over legacy (opt-in secret). */
+export function edgeUseNewKeysEnabled(env: EnvGetter = defaultEnv): boolean {
+  const v = env("EDGE_USE_NEW_KEYS")?.trim().toLowerCase();
+  return v === "1" || v === "true" || v === "yes" || v === "on";
 }
 
 function legacyOrEmpty(env: EnvGetter, name: string): string {
   return env(name)?.trim() ?? "";
 }
 
-/** Server-side key that bypasses RLS: new `sb_secret_` key, else legacy `service_role`. "" if none. */
+/** Server-side key that bypasses RLS: legacy `service_role` by default, else new `sb_secret_`. "" if none. */
 export function getSecretKey(env: EnvGetter = defaultEnv): string {
   const legacy = legacyOrEmpty(env, "SUPABASE_SERVICE_ROLE_KEY");
-  if (preferLegacy(env) && legacy) return legacy;
   const fresh = pickDefault(parseKeyDict(env("SUPABASE_SECRET_KEYS"), "sb_secret_"));
-  return fresh || legacy;
+  if (edgeUseNewKeysEnabled(env)) return fresh || legacy;
+  return legacy || fresh;
 }
 
-/** Client-safe key (RLS applies): new `sb_publishable_` key, else legacy `anon`. "" if none. */
+/** Client-safe key (RLS applies): legacy `anon` by default, else new `sb_publishable_`. "" if none. */
 export function getPublishableKey(env: EnvGetter = defaultEnv): string {
   const legacy = legacyOrEmpty(env, "SUPABASE_ANON_KEY");
-  if (preferLegacy(env) && legacy) return legacy;
   const fresh = pickDefault(parseKeyDict(env("SUPABASE_PUBLISHABLE_KEYS"), "sb_publishable_"));
-  return fresh || legacy;
+  if (edgeUseNewKeysEnabled(env)) return fresh || legacy;
+  return legacy || fresh;
 }
 
-/** Every secret-level key that is accepted from an internal caller. */
+/** Every secret-level key that is accepted from an internal caller (all named entries + legacy). */
 function acceptedInternalKeys(env: EnvGetter): string[] {
   const keys = parseKeyDict(env("SUPABASE_SECRET_KEYS"), "sb_secret_").map((e) => e.key);
   const legacy = legacyOrEmpty(env, "SUPABASE_SERVICE_ROLE_KEY");
@@ -107,7 +119,8 @@ function matchesAny(candidate: string, keys: string[]): boolean {
 /**
  * True when the request carries a project secret-level key:
  *   - legacy style: `Authorization: Bearer <service_role key>`
- *   - new style:    `apikey: <sb_secret_ key>` (a new key in the Bearer header is tolerated too)
+ *   - legacy also accepted in `apikey` (migration / client-library tolerance)
+ *   - new style:    `apikey: <sb_secret_ key>` (any named dict entry; Bearer tolerated too)
  * A user JWT or a publishable/anon key never matches.
  */
 export function isInternalCaller(req: Request, env: EnvGetter = defaultEnv): boolean {
