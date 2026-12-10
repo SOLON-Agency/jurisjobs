@@ -110,7 +110,7 @@ Keep these aligned when patterns change; avoid documenting behaviour in only one
 4. **Middleware:** `updateSession` in `src/lib/supabase/middleware.ts` — refreshes the session token on every request and enforces:
    - `/dashboard/*` → redirect to `/login` if unauthenticated (preserves `?redirect=` for the callback).
    - `/login`, `/register` → redirect to `/dashboard` if already authenticated.
-5. **No service-role key in the Next.js app — ever.** All application code uses the user's session plus RLS. Privileged data access (e.g. resolving a job poster's email for notifications) uses a `SECURITY DEFINER` Postgres RPC (`application_notification_recipient`), not `auth.admin` or a service-role client.
+5. **No service-role key in the Next.js app — ever.** All application code uses the user's session plus RLS. Privileged data access (e.g. resolving a job poster's user id for notifications) uses a `SECURITY DEFINER` Postgres RPC (`application_notification_recipient`), not `auth.admin` or a service-role client. Every new RPC must follow the grant and admin-check rules in [`docs/SECURITY.md`](docs/SECURITY.md).
 
 > **`src/lib/supabase/admin.ts` has been deleted.** Do not recreate it in the web app. If a new feature genuinely cannot work under RLS, write a `SECURITY DEFINER` function in a migration and call it via `.rpc()`.
 
