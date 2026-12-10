@@ -13,12 +13,13 @@
  *
  * Required Supabase secrets:
  *   CRON_SECRET               — shared secret validated in this function
- *   SUPABASE_SERVICE_ROLE_KEY — used for the admin Supabase client
+ *   (Supabase-injected secret key — used for the admin Supabase client; see _shared/keys.ts)
  *   NEXT_PUBLIC_SITE_URL      — canonical site origin
  */
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, handleCors } from "../_shared/cors.ts";
+import { getSecretKey, internalHeaders } from "../_shared/keys.ts";
 import { buildEmail, detailRow, infoTable } from "../_shared/email-templates.ts";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -80,13 +81,10 @@ function notificationsUrl(): string {
 }
 
 // deno-lint-ignore no-explicit-any
-async function invokeNotifications(serviceKey: string, body: Record<string, unknown>): Promise<void> {
+async function invokeNotifications(body: Record<string, unknown>): Promise<void> {
   const res = await fetch(notificationsUrl(), {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${serviceKey}`,
-      "Content-Type": "application/json",
-    },
+    headers: internalHeaders(),
     body: JSON.stringify(body),
   });
   if (!res.ok) {
@@ -141,7 +139,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  const serviceKey = getSecretKey();
   const siteUrl = (Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "http://localhost:3000").replace(/\/$/, "");
 
   const adminClient = createClient(
@@ -264,7 +262,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         siteUrl,
       });
 
-      await invokeNotifications(serviceKey, {
+      await invokeNotifications({
         to_email: company.email,
         to_name: company.name,
         channel: "email",

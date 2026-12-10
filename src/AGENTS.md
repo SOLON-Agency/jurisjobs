@@ -136,6 +136,8 @@ void supabase.functions.invoke("job-application", invokeOpts);
 
 Full inventory, payloads, and cron/auth notes: **`/AGENTS.md`** → section *Edge Functions inventory*.
 
+**Secrets:** the Next.js app only ever uses the public URL and anon/publishable key (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`). `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWT_SECRET` and `RESEND_*` must **not** be read here or set in Vercel (they are leaving Vercel). Edge Functions get the Supabase keys injected by the platform (the `SUPABASE_` prefix is reserved, so they cannot be custom secrets) and read them via `supabase/functions/_shared/keys.ts`.
+
 ---
 
 ## Form Pattern

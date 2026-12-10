@@ -11,13 +11,14 @@
  */
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { getSecretKey, internalHeaders } from "../_shared/keys.ts";
 
 interface JobRow { id: string; title: string; slug: string; }
 interface PosterRow { poster_user_id: string | null; poster_email: string | null; poster_name: string | null; }
 interface LifecycleResult { published: number; expired: number; errors: string[]; }
 
 function notificationsUrl(): string { return `${Deno.env.get("SUPABASE_URL")!}/functions/v1/notifications`; }
-function serviceRoleKey(): string { return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!; }
+function serviceRoleKey(): string { return getSecretKey(); }
 
 async function notifyPoster(
   posterUserId: string,
@@ -29,10 +30,7 @@ async function notifyPoster(
 ): Promise<void> {
   const res = await fetch(notificationsUrl(), {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${serviceRoleKey()}`,
-      "Content-Type": "application/json",
-    },
+    headers: internalHeaders(),
     body: JSON.stringify({
       type,
       recipients: [posterUserId],

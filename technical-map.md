@@ -75,7 +75,8 @@ The 17 checked-in deployable Edge Function entry points (`supabase/functions/<sl
 | `FLAGS`, `FLAGS_SECRET` | Vercel scopes; favourites evaluation and Toolbar | Optional locally; without `FLAGS`, favourites resolve false |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Web Push browser subscription | Optional until browser push is configured |
 | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_ID` | CLI/codegen/deployment/migration scripts; project ID composed from target | Needed for those workflows, not a web-app service-role secret |
-| `RESEND_API_KEY`, `RESEND_FROM`, `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Supabase Edge secrets | Required for the corresponding mail, privileged dispatch, cron, or push operations; never put the service-role key in Next.js |
+| `RESEND_API_KEY`, `RESEND_FROM`, `CRON_SECRET`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Supabase Edge secrets | Required for the corresponding mail, cron, or push operations |
+| `SUPABASE_SECRET_KEYS` / `SUPABASE_PUBLISHABLE_KEYS` (legacy: `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_ANON_KEY`) | Injected by Supabase into Edge Functions (reserved prefix; not custom secrets) | Read via `supabase/functions/_shared/keys.ts` for privileged dispatch and internal calls; never put them in Next.js / Vercel |
 | `E2E_BASE_URL`, `E2E_TEST_EMAIL`, `E2E_TEST_PASSWORD`, `VERCEL_AUTOMATION_BYPASS_SECRET` | CI E2E runner | URL needed for deployed target; credentials/bypass depend on suite/deployment |
 
 `NEXT_PUBLIC_` denotes browser-exposed configuration. The listed secrets are names only; no values are reproduced here. `supabase/config.toml` configures local Postgres 17, API, Auth, Storage, Realtime, and selected Edge Function JWT settings. Runtime validation of all environment variables was not found as a centralized schema.

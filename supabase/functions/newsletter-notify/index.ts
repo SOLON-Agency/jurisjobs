@@ -15,7 +15,7 @@
  * retry. The notified_at guard prevents re-triggering from a re-publish.
  *
  * Required secrets: RESEND_API_KEY, RESEND_FROM, SUPABASE_URL,
- *                   SUPABASE_SERVICE_ROLE_KEY, NEXT_PUBLIC_SITE_URL.
+ *                   NEXT_PUBLIC_SITE_URL (+ the Supabase-injected API keys).
  *
  * Body: { post_id: string }
  * Auth: Supabase user JWT (must be admin role).
@@ -23,6 +23,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, handleCors } from "../_shared/cors.ts";
+import { getPublishableKey, getSecretKey } from "../_shared/keys.ts";
 import { buildEmail } from "../_shared/email-templates.ts";
 
 const CHUNK_SIZE = 100;
@@ -68,7 +69,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return handleCors();
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const serviceRoleKey = getSecretKey();
   const resendApiKey = Deno.env.get("RESEND_API_KEY") ?? "";
   const resendFrom = Deno.env.get("RESEND_FROM") ?? "";
   const siteUrl = Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "https://example.com";
@@ -86,7 +87,7 @@ Deno.serve(async (req: Request) => {
 
   const anonClient = createClient(
     supabaseUrl,
-    Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+    getPublishableKey(),
     { global: { headers: { Authorization: `Bearer ${jwt}` } } }
   );
 

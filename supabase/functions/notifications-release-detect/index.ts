@@ -17,13 +17,14 @@
  *
  * Body (optional): { version: string }  — if omitted reads APP_VERSION secret
  *
- * Required secrets: CRON_SECRET, SUPABASE_SERVICE_ROLE_KEY
+ * Required secrets: CRON_SECRET
  */
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { getSecretKey, internalHeaders } from "../_shared/keys.ts";
 
 function serviceKey(): string {
-  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  return getSecretKey();
 }
 
 function notificationsUrl(): string {
@@ -33,10 +34,7 @@ function notificationsUrl(): string {
 async function dispatch(body: Record<string, unknown>): Promise<void> {
   const res = await fetch(notificationsUrl(), {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${serviceKey()}`,
-      "Content-Type": "application/json",
-    },
+    headers: internalHeaders(),
     body: JSON.stringify(body),
   });
   if (!res.ok) {

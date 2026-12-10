@@ -81,7 +81,7 @@ Override branch detection: `SUPABASE_ENV=test` or `SUPABASE_ENV=main`.
 | `FLAGS_SECRET` | Optional | Same as `FLAGS` |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Optional | Supabase Edge secrets / Web Push setup |
 | `E2E_TEST_EMAIL` / `E2E_TEST_PASSWORD` | Optional | Test user for E2E suite |
-| `RESEND_*` | Optional | Local reference only — production mail uses Edge secrets |
+| `RESEND_*` | Optional | Local reference only — production mail uses Edge secrets (being removed from Vercel) |
 
 ### What to fill in — `.env.test`
 
@@ -185,11 +185,21 @@ TEST and PROD currently share one Supabase project (`uccivcdtfpevtykirkuw`), so 
 
 | Secret | Used by |
 |--------|---------|
-| `SUPABASE_SERVICE_ROLE_KEY` | Notification dispatchers, cron functions |
+| `EDGE_USE_NEW_KEYS` (optional) | Opt-in: `1` / `true` / `yes` / `on` (case-insensitive, trimmed) makes Edge Functions **send** new API keys; unset = legacy keys when present. No effect after legacy keys are revoked |
 | `CRON_SECRET` | Scheduled Edge Functions |
 | `RESEND_API_KEY` / `RESEND_FROM` | Email channel |
 | `NEXT_PUBLIC_SITE_URL` | Link builders in emails |
 | `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web Push |
+
+### Supabase API keys (injected, not custom secrets)
+
+The `SUPABASE_` prefix is reserved: `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEYS` and `SUPABASE_PUBLISHABLE_KEYS` can **not** be set with `supabase secrets set` or in the Dashboard — Supabase injects them into every Edge Function. Functions read them only through `supabase/functions/_shared/keys.ts`: **outbound** calls default to legacy keys; set `EDGE_USE_NEW_KEYS` to opt into new keys. **Inbound** auth accepts legacy Bearer, legacy in `apikey`, and any named `sb_secret_` entry in `apikey` or Bearer (`isInternalCaller`). To rotate the secret key, create/rotate it in Dashboard → Settings → API Keys; no Edge secret needs to be edited.
+
+**Post-deploy manual probes (unauthenticated `POST`, expect `401`, not `500`):** `send-browser`, `send-sms`, `notifications-daily-digest`, `notifications-profile-nudge`, `notifications-job-expiry-tomorrow`, `notifications-matchmaking`, `notifications-release-detect`, `unclaimed-companies-nudge`. These functions use `verify_jwt = false` at the gateway and enforce auth inside the handler; `scripts/deploy-edge-functions.js` must pass `--no-verify-jwt` for each (see `src/__tests__/deploy-edge-functions.test.ts`).
+
+### Secrets leaving Vercel
+
+`SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWT_SECRET` and `RESEND_*` are being **removed from Vercel** (Production and Preview). No Next.js code reads them: the web app uses only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Do not re-add them. Edge-only values (`RESEND_API_KEY`, `RESEND_FROM`, …) live in Supabase Edge Function secrets; the Supabase API keys are injected by the platform.
 
 On TEST, use the sandbox site URL (`https://jobboard-sand.vercel.app/`). On PROD, use the production domain.
 

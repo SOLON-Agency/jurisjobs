@@ -84,7 +84,7 @@ See [`docs/ENVIRONMENTS.md`](docs/ENVIRONMENTS.md) for the full checklist of wha
 
 `dotenv` in **scripts** and **E2E** loads the composed **`.env`**.
 
-> **Security note:** `SUPABASE_SERVICE_ROLE_KEY` is **not** used by the Next.js app. It lives exclusively in Supabase Edge Function secrets. Never add it to `.env` or Vercel environment variables for the web app.
+> **Security note:** `SUPABASE_SERVICE_ROLE_KEY` (and the newer `SUPABASE_SECRET_KEYS`) is **not** used by the Next.js app. Supabase injects it into Edge Functions itself (the `SUPABASE_` prefix is reserved, so it can't be set as a custom secret). Never add it to `.env` or Vercel environment variables for the web app; it is being removed from Vercel.
 
 ### 3 — Apply database migrations
 
@@ -198,7 +198,7 @@ Generated mirrors: `src/types/database.ts` and `src/types/database.zod.ts`.
 
 ## Email notifications
 
-Transactional email is delivered through **[Resend](https://resend.com)** from **Supabase Edge Functions** (`supabase/functions/` — shared HTML in `_shared/templates/`). Callers use **`supabase.functions.invoke(...)`** with the **user JWT** (or cron secrets for scheduled jobs). **`SUPABASE_SERVICE_ROLE_KEY`** and **`RESEND_*`** live **only** in Supabase Edge secrets — never in the Next.js env.
+Transactional email is delivered through **[Resend](https://resend.com)** from **Supabase Edge Functions** (`supabase/functions/` — shared HTML in `_shared/templates/`). Callers use **`supabase.functions.invoke(...)`** with the **user JWT** (or cron secrets for scheduled jobs). **`RESEND_*`** live **only** in Supabase Edge secrets, and the Supabase secret / service-role keys are injected into Edge Functions by Supabase — neither belongs in the Next.js env.
 
 **Examples:**
 
@@ -388,7 +388,7 @@ Set environment variables in the Vercel dashboard (web app):
 | `NEXT_PUBLIC_TITLE_PREFIX` | Preview only — set to `[TEST]` for sandbox deployments |
 | `SUPABASE_TEST_*` / `SUPABASE_MAIN_*` | Local `.env.test` / `.env.prod` — see `docs/ENVIRONMENTS.md` |
 
-**Do not add `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, or `RESEND_FROM` to Vercel** for this project — they belong in **Supabase Edge Function secrets** (see **`AGENTS.md`** environment table).
+**Do not add `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWT_SECRET`, `RESEND_API_KEY`, or `RESEND_FROM` to Vercel** for this project (they are being removed from Vercel). `RESEND_*` belong in **Supabase Edge Function secrets**; the Supabase keys are injected into Edge Functions by Supabase (see **`AGENTS.md`** environment table and `docs/ENVIRONMENTS.md`).
 
 #### Web Analytics
 
@@ -400,11 +400,10 @@ The Next.js root layout loads Vercel Web Analytics for public, authentication, a
 npm run supabase:deploy:all
 ```
 
-Set these secrets in the Supabase Dashboard → Edge Functions → Secrets:
+Set these custom secrets in the Supabase Dashboard → Edge Functions → Secrets (the `SUPABASE_` prefix is reserved: the Supabase API keys are injected automatically and read via `supabase/functions/_shared/keys.ts`):
 
 | Secret | Used by |
 |--------|---------|
-| `SUPABASE_SERVICE_ROLE_KEY` | All notification Edge Functions (`notifications`, `job-application`, etc.) |
 | `CRON_SECRET` | Scheduled functions (`jobs-lifecycle`, digests, nudges, matchmaking, release detect, unclaimed-company nudge) |
 | `RESEND_API_KEY` | `send-email`, `notifications`, `newsletter-notify` |
 | `RESEND_FROM` | Verified sender, for example `JurisJobs <noreply@yourdomain.com>` |

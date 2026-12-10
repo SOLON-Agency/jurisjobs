@@ -5,16 +5,18 @@
  * with `data._sms_mock: true`. Replace the body with a real Twilio/Vonage call
  * when an SMS provider is configured.
  *
- * Auth: SUPABASE_SERVICE_ROLE_KEY bearer (internal — called by notifications dispatcher).
+ * Auth: internal caller only (legacy service_role Bearer or sb_secret_ `apikey`;
+ *       see _shared/keys.ts) — called by the notifications dispatcher.
  *
  * Body: { user_id: string, phone: string, message: string }
  *
  * Required secrets:
- *   SUPABASE_SERVICE_ROLE_KEY — for DB writes
+ *   (Supabase-injected API keys — for DB writes)
  */
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, handleCors } from "../_shared/cors.ts";
+import { getSecretKey, isInternalCaller } from "../_shared/keys.ts";
 
 Deno.serve(async (req: Request): Promise<Response> => {
   const corsResponse = handleCors(req);
@@ -27,10 +29,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  const authHeader = req.headers.get("Authorization") ?? "";
-  const token = authHeader.replace(/^Bearer\s+/i, "");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!serviceKey || token !== serviceKey) {
+  if (!isInternalCaller(req)) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -62,7 +61,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   // ── Mock: log + insert notification row ─────────────────────────────────────
   console.log(`[send-sms MOCK] to=${phone} user=${userId}: ${message}`);
 
-  const adminClient = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey, {
+  const adminClient = createClient(Deno.env.get("SUPABASE_URL")!, getSecretKey(), {
     auth: { persistSession: false },
   });
 

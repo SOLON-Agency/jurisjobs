@@ -57,7 +57,10 @@ if (slugs.length === 0) {
 console.log(`\nDeploying ${slugs.length} Edge Function(s): ${slugs.join(', ')}\n`);
 
 // ---- Functions that handle JWT verification themselves ---------------------
-// Add a function slug here when its config.toml entry has `verify_jwt = false`.
+// Must match every `[functions.*]` block with `verify_jwt = false` in config.toml
+// (see src/__tests__/deploy-edge-functions.test.ts). After deploy, unauthenticated
+// POST to send-browser, send-sms, and the six cron/sender slugs listed in
+// docs/ENVIRONMENTS.md should return 401, not 500.
 const NO_VERIFY_JWT = new Set([
   'send-email',
   'notifications',
@@ -68,6 +71,14 @@ const NO_VERIFY_JWT = new Set([
   'alerts-job-match',
   'jobs-lifecycle',
   'newsletter-notify',
+  'send-browser',
+  'send-sms',
+  'unclaimed-companies-nudge',
+  'notifications-daily-digest',
+  'notifications-profile-nudge',
+  'notifications-job-expiry-tomorrow',
+  'notifications-matchmaking',
+  'notifications-release-detect',
 ]);
 
 // ---- Deploy ----------------------------------------------------------------

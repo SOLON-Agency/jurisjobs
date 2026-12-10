@@ -15,7 +15,8 @@
  * Legacy direct-address mode (to_email + body/resend_template) is preserved
  * for unclaimed-companies-nudge and similar external-recipient scenarios.
  *
- * Auth: user JWT or SUPABASE_SERVICE_ROLE_KEY (same as before).
+ * Auth: user JWT, or an internal caller (legacy service_role key as Bearer, or an
+ * sb_secret_ key in the `apikey` header) — see _shared/keys.ts.
  *
  * New request body:
  *   type             string           — NotificationTypeKey (required for typed mode)
@@ -33,7 +34,7 @@
  *   subject          string
  *   idempotency_key? string
  *
- * Required secrets: SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY, RESEND_FROM,
+ * Required secrets: RESEND_API_KEY, RESEND_FROM,
  *                   NEXT_PUBLIC_SITE_URL, VAPID_PRIVATE_KEY, VAPID_SUBJECT,
  *                   NEXT_PUBLIC_VAPID_PUBLIC_KEY
  */
@@ -48,21 +49,18 @@ import {
   type NotificationTypeKey,
 } from "../_shared/notification-types.ts";
 import { getTemplate } from "../_shared/templates/index.ts";
+import { getPublishableKey, getSecretKey, internalHeaders, isInternalCaller } from "../_shared/keys.ts";
 
 // ─── Auth helpers ─────────────────────────────────────────────────────────────
 
-function isServiceRoleToken(token: string): boolean {
-  const srk = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  return !!(srk && token === srk);
-}
-
-async function isAuthorised(authHeader: string | null): Promise<boolean> {
+async function isAuthorised(req: Request): Promise<boolean> {
+  // Internal callers (legacy service_role Bearer, or new sb_secret_ key in `apikey`).
+  if (isInternalCaller(req)) return true;
+  const authHeader = req.headers.get("Authorization");
   if (!authHeader) return false;
-  const token = authHeader.replace(/^Bearer\s+/i, "");
-  if (isServiceRoleToken(token)) return true;
   const supabase = createClient(
     Deno.env.get("SUPABASE_URL")!,
-    Deno.env.get("SUPABASE_ANON_KEY")!,
+    getPublishableKey(),
     { global: { headers: { Authorization: authHeader } }, auth: { persistSession: false } }
   );
   const { data: { user } } = await supabase.auth.getUser();
@@ -111,7 +109,7 @@ async function loadProfilePrefs(adminClient: any, userId: string): Promise<Profi
 // ─── Sub-function invokers ────────────────────────────────────────────────────
 
 const supabaseUrl = () => Deno.env.get("SUPABASE_URL")!;
-const serviceKey = () => Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const serviceKey = () => getSecretKey();
 
 async function callSendEmail(to: string, subject: string, html: string, idempotencyKey?: string): Promise<void> {
   if (!isResendConfigured()) {
@@ -124,10 +122,7 @@ async function callSendEmail(to: string, subject: string, html: string, idempote
 async function callSendBrowser(userId: string, title: string, body: string, url?: string): Promise<void> {
   const res = await fetch(`${supabaseUrl()}/functions/v1/send-browser`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${serviceKey()}`,
-      "Content-Type": "application/json",
-    },
+    headers: internalHeaders(),
     body: JSON.stringify({ user_id: userId, title, body, url }),
   });
   if (!res.ok) {
@@ -140,10 +135,7 @@ async function callSendSms(userId: string, message: string, phone?: string): Pro
   if (!phone) return;
   const res = await fetch(`${supabaseUrl()}/functions/v1/send-sms`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${serviceKey()}`,
-      "Content-Type": "application/json",
-    },
+    headers: internalHeaders(),
     body: JSON.stringify({ user_id: userId, phone, message }),
   });
   if (!res.ok) {
@@ -259,8 +251,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  const authHeader = req.headers.get("Authorization");
-  if (!(await isAuthorised(authHeader))) {
+  if (!(await isAuthorised(req))) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -330,7 +321,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   // to_email is only accepted from service-role callers.
-  if (to_email && !isServiceRoleToken((authHeader ?? "").replace(/^Bearer\s+/i, ""))) {
+  if (to_email && !isInternalCaller(req)) {
     return new Response(
       JSON.stringify({ error: "to_email is only allowed for service-role callers" }),
       { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
