@@ -81,7 +81,7 @@ Override branch detection: `SUPABASE_ENV=test` or `SUPABASE_ENV=main`.
 | `FLAGS_SECRET` | Optional | Same as `FLAGS` |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Optional | Supabase Edge secrets / Web Push setup |
 | `E2E_TEST_EMAIL` / `E2E_TEST_PASSWORD` | Optional | Test user for E2E suite |
-| `RESEND_*` | Optional | Local reference only — production mail uses Edge secrets |
+| `RESEND_*` | Optional | Local reference only — production mail uses Edge secrets (being removed from Vercel) |
 
 ### What to fill in — `.env.test`
 
@@ -185,11 +185,19 @@ TEST and PROD currently share one Supabase project (`uccivcdtfpevtykirkuw`), so 
 
 | Secret | Used by |
 |--------|---------|
-| `SUPABASE_SERVICE_ROLE_KEY` | Notification dispatchers, cron functions |
+| `EDGE_PREFER_LEGACY_KEYS` (optional) | Rollback lever: `1` makes Edge Functions use the legacy API keys instead of the new ones |
 | `CRON_SECRET` | Scheduled Edge Functions |
 | `RESEND_API_KEY` / `RESEND_FROM` | Email channel |
 | `NEXT_PUBLIC_SITE_URL` | Link builders in emails |
 | `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | Web Push |
+
+### Supabase API keys (injected, not custom secrets)
+
+The `SUPABASE_` prefix is reserved: `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `SUPABASE_SECRET_KEYS` and `SUPABASE_PUBLISHABLE_KEYS` can **not** be set with `supabase secrets set` or in the Dashboard — Supabase injects them into every Edge Function. Functions read them only through `supabase/functions/_shared/keys.ts`, which prefers the new `sb_secret_` / `sb_publishable_` keys (the `default` entry of the JSON dictionaries) and falls back to the legacy `service_role` / `anon` keys. To rotate the secret key, create/rotate it in Dashboard → Settings → API Keys; no Edge secret needs to be edited.
+
+### Secrets leaving Vercel
+
+`SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWT_SECRET` and `RESEND_*` are being **removed from Vercel** (Production and Preview). No Next.js code reads them: the web app uses only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Do not re-add them. Edge-only values (`RESEND_API_KEY`, `RESEND_FROM`, …) live in Supabase Edge Function secrets; the Supabase API keys are injected by the platform.
 
 On TEST, use the sandbox site URL (`https://jobboard-sand.vercel.app/`). On PROD, use the production domain.
 

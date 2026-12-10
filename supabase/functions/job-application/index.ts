@@ -11,18 +11,15 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, handleCors } from "../_shared/cors.ts";
+import { getPublishableKey, getSecretKey, internalHeaders } from "../_shared/keys.ts";
 
 async function invokeNotifications(
-  serviceKey: string,
   supabaseUrl: string,
   body: Record<string, unknown>
 ): Promise<{ ok: boolean; sent?: number; error?: string }> {
   const res = await fetch(`${supabaseUrl}/functions/v1/notifications`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${serviceKey}`,
-      "Content-Type": "application/json",
-    },
+    headers: internalHeaders(),
     body: JSON.stringify(body),
   });
   const text = await res.text();
@@ -53,11 +50,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const supabaseAnonKey = getPublishableKey();
+  const serviceKey = getSecretKey();
   if (!serviceKey?.trim()) {
     return new Response(
-      JSON.stringify({ error: "Server misconfigured: SUPABASE_SERVICE_ROLE_KEY missing" }),
+      JSON.stringify({ error: "Server misconfigured: Supabase secret key missing" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
@@ -164,7 +161,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const notes: string[] = [];
 
     // Notify applicant
-    const appResult = await invokeNotifications(serviceKey, supabaseUrl, {
+    const appResult = await invokeNotifications(supabaseUrl, {
       type: "application_new",
       recipients: [user.id],
       data: { ...sharedData, recipient_role: "candidate" },
@@ -175,7 +172,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     // Notify poster
     let creatorSent = false;
     if (posterUserId && posterUserId !== user.id) {
-      const creatorResult = await invokeNotifications(serviceKey, supabaseUrl, {
+      const creatorResult = await invokeNotifications(supabaseUrl, {
         type: "application_new",
         recipients: [posterUserId],
         data: { ...sharedData, recipient_role: "creator" },

@@ -13,20 +13,17 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, handleCors } from "../_shared/cors.ts";
+import { getPublishableKey, getSecretKey, internalHeaders } from "../_shared/keys.ts";
 
 type CompanyEvent = "company_updated" | "job_created";
 
 async function invokeNotifications(
-  serviceKey: string,
   supabaseUrl: string,
   body: Record<string, unknown>
 ): Promise<{ ok: boolean; error?: string }> {
   const res = await fetch(`${supabaseUrl}/functions/v1/notifications`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${serviceKey}`,
-      "Content-Type": "application/json",
-    },
+    headers: internalHeaders(),
     body: JSON.stringify(body),
   });
   const text = await res.text();
@@ -57,11 +54,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-  const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const supabaseAnonKey = getPublishableKey();
+  const serviceKey = getSecretKey();
   if (!serviceKey?.trim()) {
     return new Response(
-      JSON.stringify({ error: "Server misconfigured: SUPABASE_SERVICE_ROLE_KEY missing" }),
+      JSON.stringify({ error: "Server misconfigured: Supabase secret key missing" }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
@@ -177,7 +174,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       ? { job_title: resolvedJobTitle, company_name: companyName, company_url: companyUrl, job_url: jobUrl, site_url: siteUrl }
       : { company_name: companyName, company_url: companyUrl, site_url: siteUrl };
 
-    const result = await invokeNotifications(serviceKey, supabaseUrl, {
+    const result = await invokeNotifications(supabaseUrl, {
       type: notifType,
       recipients: followerIds,
       data: notifData,

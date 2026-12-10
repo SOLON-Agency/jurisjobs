@@ -5,12 +5,13 @@
  * Uses VAPID-authenticated Web Push (RFC 8291 + RFC 8292).
  * Stale subscriptions (HTTP 410 / 404 from push endpoints) are deleted.
  *
- * Auth: SUPABASE_SERVICE_ROLE_KEY bearer (internal only — called by notifications dispatcher).
+ * Auth: internal caller only (legacy service_role Bearer or sb_secret_ `apikey`;
+ *       see _shared/keys.ts) — called by the notifications dispatcher.
  *
  * Body: { user_id: string, title: string, body: string, url?: string }
  *
  * Required secrets:
- *   SUPABASE_SERVICE_ROLE_KEY  — service role key for DB access
+ *   (Supabase-injected API keys — service access for DB reads/writes)
  *   VAPID_PRIVATE_KEY          — VAPID private key (base64url-encoded)
  *   NEXT_PUBLIC_VAPID_PUBLIC_KEY — VAPID public key (base64url-encoded)
  *   VAPID_SUBJECT              — mailto: or https: contact URI
@@ -18,6 +19,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, handleCors } from "../_shared/cors.ts";
+import { getSecretKey, isInternalCaller } from "../_shared/keys.ts";
 
 // deno-lint-ignore no-explicit-any
 type AnyObj = Record<string, any>;
@@ -201,10 +203,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  const authHeader = req.headers.get("Authorization") ?? "";
-  const token = authHeader.replace(/^Bearer\s+/i, "");
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!serviceKey || token !== serviceKey) {
+  if (!isInternalCaller(req)) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -244,7 +243,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  const adminClient = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey, {
+  const adminClient = createClient(Deno.env.get("SUPABASE_URL")!, getSecretKey(), {
     auth: { persistSession: false },
   });
 

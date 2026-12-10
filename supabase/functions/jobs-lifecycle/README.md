@@ -19,12 +19,11 @@ This must **not** be a Supabase user JWT. Use the `CRON_SECRET` secret configure
 
 ## Required Supabase secrets
 
-Set these with `supabase secrets set --env-file .env.production` or via the Supabase Dashboard:
+Set these with `supabase secrets set --env-file .env.production` or via the Supabase Dashboard. The Supabase secret key used to read/write `job_listings` and resolve poster contacts is injected by Supabase (see `_shared/keys.ts`) and can't be set here:
 
 | Secret | Description |
 |--------|-------------|
 | `CRON_SECRET` | Shared secret compared against the `Authorization` header |
-| `SUPABASE_SERVICE_ROLE_KEY` | Allows the function to read/write `job_listings` and resolve poster contacts |
 | `NEXT_PUBLIC_SITE_URL` | Canonical origin used in email links, e.g. `https://legaljobs.ro` |
 | `RESEND_API_KEY` | Required by the `notifications` function for email delivery |
 | `RESEND_FROM` | Verified sender, e.g. `JurisJobs <noreply@yourdomain.com>` |

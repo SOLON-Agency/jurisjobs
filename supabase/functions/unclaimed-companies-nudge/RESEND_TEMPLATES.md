@@ -9,7 +9,7 @@ These HTML samples are reference copy. They are **not** published Resend dashboa
 | Welcome, when an admin creates an unclaimed company | `src/app/dashboard/admin/unclaimed/new/actions.ts` posts `resend_template.id = "unclaimed-company-welcome"` to `notifications`. That function’s legacy path sends `body` HTML only and does not read `resend_template`, so this welcome HTML is not the message that goes out. |
 | Nudge, Monday–Saturday at 06:00 UTC | `unclaimed-companies-nudge` builds HTML with `buildEmail` and posts `to_email`, `subject`, and `body` to `notifications`. |
 
-Secrets the nudge path needs: `RESEND_API_KEY`, `RESEND_FROM`, `NEXT_PUBLIC_SITE_URL`, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`. Cron SQL is in `supabase/migrations/20260514180001_unclaimed_companies_cron.sql`.
+Secrets the nudge path needs: `RESEND_API_KEY`, `RESEND_FROM`, `NEXT_PUBLIC_SITE_URL`, `CRON_SECRET` (the Supabase secret key is injected by Supabase). Cron SQL is in `supabase/migrations/20260514180001_unclaimed_companies_cron.sql`.
 
 The samples below keep the variable names `{{companyName}}`, `{{claimUrl}}`, `{{code}}`, and `{{siteUrl}}`.
 
@@ -228,7 +228,7 @@ Reference samples only. The nudge sender does not interpolate these `{{…}}` pl
 
 ## Setup
 
-1. Set Supabase secrets: `RESEND_API_KEY`, `RESEND_FROM` (for example `JurisJobs <noreply@yourdomain.com>`), `NEXT_PUBLIC_SITE_URL`, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`.
+1. Set Supabase secrets: `RESEND_API_KEY`, `RESEND_FROM` (for example `JurisJobs <noreply@yourdomain.com>`), `NEXT_PUBLIC_SITE_URL`, `CRON_SECRET`. The Supabase secret key is injected automatically (the `SUPABASE_` prefix is reserved).
 2. Set the database settings the cron migration reads:
    ```sql
    ALTER DATABASE postgres SET "app.cron_secret" = '<same CRON_SECRET>';

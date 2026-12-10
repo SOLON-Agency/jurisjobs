@@ -403,11 +403,13 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.send-browser]
-# Service-role bearer is validated inside the function.
+# Internal secret key (legacy service_role Bearer or sb_secret_ apikey) is validated
+# inside the function (supabase/functions/_shared/keys.ts).
 verify_jwt = false
 
 [functions.send-sms]
-# Service-role bearer is validated inside the function.
+# Internal secret key (legacy service_role Bearer or sb_secret_ apikey) is validated
+# inside the function (supabase/functions/_shared/keys.ts).
 verify_jwt = false
 
 [functions.newsletter-notify]

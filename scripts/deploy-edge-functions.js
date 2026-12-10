@@ -68,6 +68,14 @@ const NO_VERIFY_JWT = new Set([
   'alerts-job-match',
   'jobs-lifecycle',
   'newsletter-notify',
+  'send-browser',
+  'send-sms',
+  'unclaimed-companies-nudge',
+  'notifications-daily-digest',
+  'notifications-profile-nudge',
+  'notifications-job-expiry-tomorrow',
+  'notifications-matchmaking',
+  'notifications-release-detect',
 ]);
 
 // ---- Deploy ----------------------------------------------------------------

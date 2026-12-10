@@ -141,8 +141,11 @@ void supabase.functions
 - `email-templates.ts` — `buildEmail`, `detailRow`, `infoTable` HTML helpers
 - `notification-types.ts` — Deno-compatible mirror of `src/lib/notifications/types.ts` (all type keys, groups, defaults)
 - `templates/index.ts` — per-notification-type template registry; exports `{ buildEmail, buildShort, buildInApp }` per type
+- `keys.ts` — Supabase API-key helpers (`getSecretKey`, `getPublishableKey`, `isInternalCaller`, `internalHeaders`); new `sb_secret_` / `sb_publishable_` keys first, legacy keys as fallback
 
-**Required Supabase secrets** (set with `supabase secrets set`):
+**API keys in Edge Functions (`_shared/keys.ts`):** never read `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_ANON_KEY` directly. Use `getSecretKey()`, `getPublishableKey()`, `isInternalCaller(req)` (constant-time check for internal callers) and `internalHeaders()` (headers for function-to-function calls). They prefer Supabase's new keys (`SUPABASE_SECRET_KEYS` / `SUPABASE_PUBLISHABLE_KEYS`, JSON dictionaries with a `default` entry, injected automatically) and fall back to the legacy `service_role` / `anon` keys (`SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_ANON_KEY`, also injected automatically). New `sb_secret_` keys are not JWTs: internal calls send them in the `apikey` header, and the legacy key keeps `Authorization: Bearer`. Rollback lever: set the custom Edge secret `EDGE_PREFER_LEGACY_KEYS=1` to make outgoing calls use the legacy keys again (no redeploy needed).
+
+**Required custom Supabase secrets** (set with `supabase secrets set`; the `SUPABASE_` prefix is reserved, so the Supabase API keys can **not** be set here — the platform injects them):
 - `RESEND_API_KEY` — Resend API key
 - `RESEND_FROM` — verified sender, e.g. `"JurisJobs <noreply@yourdomain.com>"`
 - `NEXT_PUBLIC_SITE_URL` — canonical origin, e.g. `"https://legaljobs.ro"` (same value as the Next.js env var)
@@ -279,7 +282,8 @@ Local development uses **layered env files** (all gitignored except `*.example` 
 | `RESEND_FROM` | **Supabase Edge secrets only** | Verified sender address, e.g. `"JurisJobs <noreply@yourdomain.com>"` |
 | `VAPID_PRIVATE_KEY` | **Supabase Edge secrets only** | VAPID private key used by `send-browser` to sign push payloads |
 | `VAPID_SUBJECT` | **Supabase Edge secrets only** | VAPID contact URI, e.g. `"mailto:noreply@legaljobs.ro"` |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Supabase Edge secrets only** | Internal calls from `notifications` / `send-browser` / `send-sms` and cron fns; **never** add to Next.js / Vercel env |
+| `SUPABASE_SECRET_KEYS` / `SUPABASE_SERVICE_ROLE_KEY` | **Injected by Supabase into Edge Functions** (reserved `SUPABASE_` prefix — **cannot** be set as a custom secret) | Secret key (JSON dict, `sb_secret_…`) and legacy `service_role` key, read via `_shared/keys.ts` for internal calls between `notifications` / `send-browser` / `send-sms` and cron fns; **never** add any of them to Next.js / Vercel env (being removed from Vercel; see `docs/ENVIRONMENTS.md`) |
+| `EDGE_PREFER_LEGACY_KEYS` | **Supabase Edge secrets** (optional) | Set to `1` to make Edge Functions send the legacy keys instead of the new ones (rollback lever; unset normally) |
 | `CRON_SECRET` | **Supabase Edge secrets only** | Bearer token required by cron edge functions to reject unauthorised calls |
 | `MATCHMAKING_MIN_OVERLAP` | **Supabase Edge secrets only** | Minimum number of shared approved competencies to trigger a match (integer, default `2`; overridable per-run via cron body `min_overlap`) |
 
@@ -556,7 +560,7 @@ Add tests for non-trivial logic (utils, services where mockable, critical UI beh
 
 1. **Scope:** Change only what the task requires; match surrounding patterns (imports, error handling, MUI usage).
 2. **Auth:** Any new `/dashboard` route is already protected by middleware; still validate permissions in RLS and/or server code where data is sensitive.
-3. **Secrets:** Supabase service-role key goes **only in Supabase Edge secrets**. Resend keys also go in Supabase Edge secrets (used by `send-email` and `notifications`). **Never** add `SUPABASE_SERVICE_ROLE_KEY` to the Next.js environment.
+3. **Secrets:** The Supabase secret / service-role keys are **injected by Supabase into Edge Functions** (the `SUPABASE_` prefix is reserved, so they can't be set as custom secrets); read them only via `supabase/functions/_shared/keys.ts`. Resend keys go in Supabase Edge secrets (used by `send-email` and `notifications`). **Never** add `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWT_SECRET` or `RESEND_*` to the Next.js / Vercel environment — they are being removed from Vercel.
 4. **Migrations:** Prefer SQL migrations under `supabase/migrations/` for schema changes; keep RLS policies in mind. Use `SECURITY DEFINER` RPCs for privileged reads that must remain under user-session auth.
 5. **Accessibility:** Run through the WCAG AAA checklist in this document before considering any UI task complete.
 6. **Responsiveness:** Verify all four breakpoints (`xs` / `sm` / `md` / `lg`) before considering any UI task complete.
