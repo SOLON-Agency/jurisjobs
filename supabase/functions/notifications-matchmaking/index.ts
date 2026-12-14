@@ -16,6 +16,7 @@
  */
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { siteUrlFromEnv } from "../_shared/app-brand.ts";
 import { getSecretKey, internalHeaders } from "../_shared/keys.ts";
 
 function serviceKey(): string {
@@ -81,7 +82,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     2
   );
 
-  const siteUrl = (Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "https://legaljobs.ro").replace(/\/$/, "");
+  const siteUrl = siteUrlFromEnv();
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey(), {
     auth: { persistSession: false },
   });

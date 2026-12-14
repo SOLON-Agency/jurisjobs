@@ -8,10 +8,10 @@ self.addEventListener("push", (event) => {
   try {
     payload = event.data.json();
   } catch {
-    payload = { title: "LegalJobs", body: event.data.text() };
+    payload = { title: "JurisJobs", body: event.data.text() };
   }
 
-  const title = payload.title ?? "LegalJobs";
+  const title = payload.title ?? "JurisJobs";
   const options = {
     body: payload.body ?? "",
     icon: "/favicon.ico",

@@ -9,6 +9,7 @@
  * The `data` object is whatever the dispatcher caller passes in the `data` field.
  */
 
+import { APP_NAME, SITE_URL_FALLBACK } from "../app-brand.ts";
 import {
   buildEmail as _buildEmail,
   detailRow,
@@ -30,17 +31,15 @@ function esc(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
-const SITE_URL_FALLBACK = "https://legaljobs.ro";
-
 // ─── account_created ─────────────────────────────────────────────────────────
 
 export const account_created = {
   buildEmail(d: D): EmailResult {
     const siteUrl = (d.site_url as string | undefined) ?? SITE_URL_FALLBACK;
     const name = esc(d.full_name ?? "");
-    const subject = "Bun venit pe LegalJobs!";
+    const subject = `Bun venit pe ${APP_NAME}!`;
     const html = _buildEmail({
-      heading: "Bun venit pe LegalJobs!",
+      heading: `Bun venit pe ${APP_NAME}!`,
       preheader: "Contul tău a fost creat cu succes.",
       bodyHtml: `<p>Salut${name ? ` <strong>${name}</strong>` : ""},</p>
         <p>Contul tău a fost creat cu succes. Poți acum să îți completezi profilul și să aplici la anunțuri de muncă.</p>`,
@@ -51,11 +50,11 @@ export const account_created = {
     return { subject, html };
   },
   buildShort(d: D): string {
-    return `Bun venit${d.full_name ? `, ${d.full_name}` : ""}! Contul tău pe LegalJobs a fost creat.`;
+    return `Bun venit${d.full_name ? `, ${d.full_name}` : ""}! Contul tău pe ${APP_NAME} a fost creat.`;
   },
   buildInApp(d: D): InAppResult {
     return {
-      title: "Bun venit pe LegalJobs!",
+      title: `Bun venit pe ${APP_NAME}!`,
       body: "Contul tău a fost creat cu succes.",
       data: d,
     };
@@ -131,7 +130,7 @@ export const profile_updated = {
     const html = _buildEmail({
       heading: "Profil actualizat",
       preheader: "Modificările profilului tău au fost salvate.",
-      bodyHtml: `<p>Salut,</p><p>Profilul tău pe LegalJobs a fost actualizat cu succes.</p>`,
+      bodyHtml: `<p>Salut,</p><p>Profilul tău pe ${APP_NAME} a fost actualizat cu succes.</p>`,
       ctaUrl: `${siteUrl}/dashboard/profile`,
       ctaLabel: "Vezi profilul",
       siteUrl,
@@ -151,7 +150,7 @@ export const profile_updated = {
 export const daily_digest = {
   buildEmail(d: D): EmailResult {
     const siteUrl = (d.site_url as string | undefined) ?? SITE_URL_FALLBACK;
-    const subject = "Rezumatul tău zilnic — LegalJobs";
+    const subject = `Rezumatul tău zilnic — ${APP_NAME}`;
     const globalRows = [
       d.new_jobs != null ? detailRow("Anunțuri noi", String(d.new_jobs)) : "",
       d.new_companies != null ? detailRow("Companii noi", String(d.new_companies)) : "",
@@ -166,7 +165,7 @@ export const daily_digest = {
 
     const html = _buildEmail({
       heading: "Rezumat zilnic",
-      preheader: "Activitatea de ieri pe LegalJobs.",
+      preheader: `Activitatea de ieri pe ${APP_NAME}.`,
       bodyHtml: `
         <p>Salut,</p>
         <p>Iată un sumar al activității de ieri pe platformă:</p>
@@ -233,7 +232,7 @@ export const company_created = {
       heading: `Societatea „${name}" a fost creată`,
       preheader: `Profilul societății ${name} este acum activ.`,
       bodyHtml: `<p>Salut,</p>
-        <p>Societatea <strong>${name}</strong> a fost creată cu succes pe LegalJobs. Poți acum să publici anunțuri de angajare.</p>`,
+        <p>Societatea <strong>${name}</strong> a fost creată cu succes pe ${APP_NAME}. Poți acum să publici anunțuri de angajare.</p>`,
       ctaUrl: d.company_url ?? `${siteUrl}/dashboard`,
       ctaLabel: "Gestionează societatea",
       siteUrl,
@@ -434,7 +433,7 @@ export const job_published = {
       heading: `Anunțul tău „${title}" a fost publicat`,
       preheader: `Anunțul ${title} este acum activ.`,
       bodyHtml: `<p>Salut${posterName ? ` <strong>${posterName}</strong>` : ""},</p>
-        <p>Anunțul tău <strong>${title}</strong> a fost publicat cu succes pe LegalJobs.</p>`,
+        <p>Anunțul tău <strong>${title}</strong> a fost publicat cu succes pe ${APP_NAME}.</p>`,
       ctaUrl: d.job_url ?? `${siteUrl}/dashboard/jobs`,
       ctaLabel: "Vizualizează anunțul",
       siteUrl,
@@ -861,12 +860,15 @@ export const release_announcement = {
       ctaLabel: "Descoperă noutățile",
       siteUrl,
     });
-    return { subject: version ? `Noutăți LegalJobs v${version}: ${title}` : `Noutăți LegalJobs: ${title}`, html };
+    return {
+      subject: version ? `Noutăți ${APP_NAME} v${version}: ${title}` : `Noutăți ${APP_NAME}: ${title}`,
+      html,
+    };
   },
   buildShort(d: D): string {
     return d.version
-      ? `Noutăți LegalJobs v${d.version}: ${d.title ?? "actualizare disponibilă"}.`
-      : `Noutăți LegalJobs: ${d.title ?? "actualizare disponibilă"}.`;
+      ? `Noutăți ${APP_NAME} v${d.version}: ${d.title ?? "actualizare disponibilă"}.`
+      : `Noutăți ${APP_NAME}: ${d.title ?? "actualizare disponibilă"}.`;
   },
   buildInApp(d: D): InAppResult {
     return {

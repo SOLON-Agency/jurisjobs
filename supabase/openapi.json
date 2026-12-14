@@ -320,7 +320,7 @@
           "url": {
             "type": "string",
             "format": "uri",
-            "example": "https://legaljobs.ro/dashboard/applications"
+            "example": "https://jurisjobs.ro/dashboard/applications"
           }
         }
       },

@@ -148,9 +148,9 @@ void supabase.functions
 **Required custom Supabase secrets** (set with `supabase secrets set`; the `SUPABASE_` prefix is reserved, so the Supabase API keys can **not** be set here — the platform injects them):
 - `RESEND_API_KEY` — Resend API key
 - `RESEND_FROM` — verified sender, e.g. `"JurisJobs <noreply@yourdomain.com>"`
-- `NEXT_PUBLIC_SITE_URL` — canonical origin, e.g. `"https://legaljobs.ro"` (same value as the Next.js env var)
+- `NEXT_PUBLIC_SITE_URL` — canonical origin, e.g. `"https://jurisjobs.ro"` (same value as the Next.js env var)
 - `VAPID_PRIVATE_KEY` — VAPID private key for Web Push (generated with `web-push generate-vapid-keys`)
-- `VAPID_SUBJECT` — VAPID contact URI, e.g. `"mailto:noreply@legaljobs.ro"`
+- `VAPID_SUBJECT` — VAPID contact URI, e.g. `"mailto:noreply@jurisjobs.ro"`
 
 > `RESEND_TEMPLATE_JOB_CREATOR` and `RESEND_TEMPLATE_JOB_CANDIDAT` have been **removed** — all HTML is now built internally via `_shared/templates/`.
 
@@ -281,7 +281,7 @@ Local development uses **layered env files** (all gitignored except `*.example` 
 | `RESEND_API_KEY` | **Supabase Edge secrets only** | Transactional email via Resend (`send-email` function) |
 | `RESEND_FROM` | **Supabase Edge secrets only** | Verified sender address, e.g. `"JurisJobs <noreply@yourdomain.com>"` |
 | `VAPID_PRIVATE_KEY` | **Supabase Edge secrets only** | VAPID private key used by `send-browser` to sign push payloads |
-| `VAPID_SUBJECT` | **Supabase Edge secrets only** | VAPID contact URI, e.g. `"mailto:noreply@legaljobs.ro"` |
+| `VAPID_SUBJECT` | **Supabase Edge secrets only** | VAPID contact URI, e.g. `"mailto:noreply@jurisjobs.ro"` |
 | `SUPABASE_SECRET_KEYS` / `SUPABASE_SERVICE_ROLE_KEY` | **Injected by Supabase into Edge Functions** (reserved `SUPABASE_` prefix — **cannot** be set as a custom secret) | Secret key (JSON dict, `sb_secret_…`) and legacy `service_role` key, read via `_shared/keys.ts` for internal calls between `notifications` / `send-browser` / `send-sms` and cron fns; **never** add any of them to Next.js / Vercel env (being removed from Vercel; see `docs/ENVIRONMENTS.md`) |
 | `EDGE_USE_NEW_KEYS` | **Supabase Edge secrets** (optional) | Opt-in: `1`, `true`, `yes` or `on` (case-insensitive) makes outgoing calls prefer new API keys; unset for legacy-by-default (safe for rolling deploys). No effect once legacy keys are revoked |
 | `CRON_SECRET` | **Supabase Edge secrets only** | Bearer token required by cron edge functions to reject unauthorised calls |

@@ -1,4 +1,4 @@
-import appSettings from "../../../src/config/app.settings.json" with { type: "json" };
+import { APP_NAME } from "./app-brand.ts";
 
 // ─── Brand tokens ─────────────────────────────────────────────────────────────
 
@@ -69,7 +69,7 @@ export function buildEmail({
   ctaUrl,
   ctaLabel,
   siteUrl,
-  siteName = appSettings.name,
+  siteName = APP_NAME,
 }: BuildEmailOptions): string {
   const cta = ctaUrl && ctaLabel ? ctaButton(ctaUrl, ctaLabel) : "";
 

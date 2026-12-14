@@ -19,6 +19,7 @@ import LockOpenOutlinedIcon from "@mui/icons-material/LockOpenOutlined";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
 import { claimCompanyAction } from "./actions";
 import { useToast } from "@/contexts/ToastContext";
+import appSettings from "@/config/app.settings.json";
 
 interface ClaimClientProps {
   token: string | null;
@@ -244,7 +245,7 @@ export function ClaimClient({ token, code: initialCode, email, isAuthenticated }
                 variant="caption"
                 
               >
-                Codul se află în emailul primit de la LegalJobs. Procesul
+                Codul se află în emailul primit de la {appSettings.name}. Procesul
                 durează ~60 de secunde, contul este gratuit, fără card.
               </Typography>
 
