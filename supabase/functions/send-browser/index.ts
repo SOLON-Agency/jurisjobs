@@ -18,6 +18,7 @@
  */
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { APP_NAME, VAPID_SUBJECT_FALLBACK } from "../_shared/app-brand.ts";
 import { corsHeaders, handleCors } from "../_shared/cors.ts";
 import { getSecretKey, isInternalCaller } from "../_shared/keys.ts";
 
@@ -212,7 +213,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY");
   const vapidPublicKey = Deno.env.get("NEXT_PUBLIC_VAPID_PUBLIC_KEY");
-  const vapidSubject = Deno.env.get("VAPID_SUBJECT") ?? "mailto:admin@legaljobs.ro";
+  const vapidSubject = Deno.env.get("VAPID_SUBJECT") ?? VAPID_SUBJECT_FALLBACK;
 
   if (!vapidPrivateKey || !vapidPublicKey) {
     console.warn("send-browser: VAPID keys not configured — skipping push.");
@@ -232,7 +233,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   const userId = typeof body.user_id === "string" ? body.user_id : null;
-  const title = typeof body.title === "string" ? body.title : "LegalJobs";
+  const title = typeof body.title === "string" ? body.title : APP_NAME;
   const notifBody = typeof body.body === "string" ? body.body : "";
   const url = typeof body.url === "string" ? body.url : undefined;
 

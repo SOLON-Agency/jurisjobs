@@ -30,7 +30,7 @@ const {
 const TEST_PASSWORD = 'E2eTest123!';
 
 function uniqueEmail() {
-  return `e2e+${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test-legaljobs.ro`;
+  return `e2e+${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
 }
 
 /** Fill the register form fields (RHF + MUI). */

@@ -24,7 +24,7 @@ Set these with `supabase secrets set --env-file .env.production` or via the Supa
 | Secret | Description |
 |--------|-------------|
 | `CRON_SECRET` | Shared secret compared against the `Authorization` header |
-| `NEXT_PUBLIC_SITE_URL` | Canonical origin used in email links, e.g. `https://legaljobs.ro` |
+| `NEXT_PUBLIC_SITE_URL` | Canonical origin used in email links, e.g. `https://jurisjobs.ro` |
 | `RESEND_API_KEY` | Required by the `notifications` function for email delivery |
 | `RESEND_FROM` | Verified sender, e.g. `JurisJobs <noreply@yourdomain.com>` |
 

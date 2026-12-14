@@ -29,6 +29,7 @@ import { getUserCompaniesWithJobCount, type CompanyWithJobCount } from "@/servic
 import { getUserApplications } from "@/services/applications.service";
 import type { Tables } from "@/types/database";
 import { DashboardPageHeader } from "@/components/dashboard/DashboardPageHeader";
+import appSettings from "@/config/app.settings.json";
 
 type IdSource = "list" | "manual";
 
@@ -81,7 +82,7 @@ export function EdgeFunctionsClient() {
   const [notifRecipientManual, setNotifRecipientManual] = useState("");
   const [notifChannel, setNotifChannel] = useState<"email" | "sms">("email");
   const [notifPayloadMode, setNotifPayloadMode] = useState<NotificationPayloadMode>("html");
-  const [notifSubject, setNotifSubject] = useState("Test LegalJobs");
+  const [notifSubject, setNotifSubject] = useState(`Test ${appSettings.name}`);
   const [notifBody, setNotifBody] = useState("<p>Mesaj de test din dashboard.</p>");
   const [notifTemplateId, setNotifTemplateId] = useState("job-candidat");
   const [notifTemplateVarsJson, setNotifTemplateVarsJson] = useState(

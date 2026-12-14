@@ -42,6 +42,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, handleCors } from "../_shared/cors.ts";
 import { sendResendEmail, isResendConfigured } from "../_shared/resend.ts";
+import { siteNameFromEnv } from "../_shared/app-brand.ts";
 import { buildEmail } from "../_shared/email-templates.ts";
 import {
   isChannelEnabled,
@@ -356,8 +357,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     try {
       const html = typeof body === "string" && body.trim()
         ? body
-        : buildEmail({ heading: subject ?? "LegalJobs", bodyHtml: "", siteUrl });
-      await callSendEmail(prefs.email_address, subject ?? "LegalJobs", html, idempotency_key);
+        : buildEmail({ heading: subject ?? siteNameFromEnv(), bodyHtml: "", siteUrl });
+      await callSendEmail(prefs.email_address, subject ?? siteNameFromEnv(), html, idempotency_key);
       return new Response(JSON.stringify({ ok: true, sent: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -376,7 +377,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
   try {
-    const siteName = Deno.env.get("SITE_NAME") ?? "LegalJobs";
+    const siteName = siteNameFromEnv();
     const html = typeof body === "string" && body.trim()
       ? body
       : buildEmail({ heading: subject ?? siteName, bodyHtml: to_name ? `<p>${to_name}</p>` : "", siteUrl });

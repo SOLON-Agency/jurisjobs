@@ -38,10 +38,10 @@ describe("VercelAnalytics", () => {
     expect(props?.beforeSend).toBe(redactAnalyticsQueryParameters);
     expect(props?.beforeSend?.({
       type: "pageview",
-      url: "https://legaljobs.ro/auth/callback?code=secret#token",
+      url: "https://jurisjobs.ro/auth/callback?code=secret#token",
     })).toEqual({
       type: "pageview",
-      url: "https://legaljobs.ro/auth/callback",
+      url: "https://jurisjobs.ro/auth/callback",
     });
   });
 });

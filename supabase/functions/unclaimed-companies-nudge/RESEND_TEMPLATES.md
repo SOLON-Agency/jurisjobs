@@ -22,9 +22,9 @@ The samples below keep the variable names `{{companyName}}`, `{{claimUrl}}`, `{{
 | Variable | Type | Example |
 |---|---|---|
 | `{{companyName}}` | string | `Ionescu & Asociații SRL` |
-| `{{claimUrl}}` | string | `https://legaljobs.ro/claim?token=...` |
+| `{{claimUrl}}` | string | `https://jurisjobs.ro/claim?token=...` |
 | `{{code}}` | string | `483021` |
-| `{{siteUrl}}` | string | `https://legaljobs.ro` |
+| `{{siteUrl}}` | string | `https://jurisjobs.ro` |
 
 ### `unclaimed-company-nudge`
 
@@ -34,9 +34,9 @@ The samples below keep the variable names `{{companyName}}`, `{{claimUrl}}`, `{{
 | `{{applicationsLast7d}}` | number | `7` |
 | `{{totalApplications}}` | number | `23` |
 | `{{daysSincePosted}}` | number | `14` |
-| `{{claimUrl}}` | string | `https://legaljobs.ro/claim?token=...` |
+| `{{claimUrl}}` | string | `https://jurisjobs.ro/claim?token=...` |
 | `{{code}}` | string | `483021` |
-| `{{siteUrl}}` | string | `https://legaljobs.ro` |
+| `{{siteUrl}}` | string | `https://jurisjobs.ro` |
 | `{{dayOfWeek}}` | string | `"1"` (Monday) |
 
 ---
@@ -207,7 +207,7 @@ Reference samples only. The nudge sender does not interpolate these `{{…}}` pl
             Procesul durează ~60 de secunde, contul este gratuit, fără card.
             Dacă nu dorești să revendici profilul, poți ignora aceste emailuri — trimiterea se oprește automat la revendicare sau după 30 de zile.
             Ai întrebări? Scrie-ne la
-            <a href="mailto:contact@legaljobs.ro" style="color:#03170c;">contact@legaljobs.ro</a>.
+            <a href="mailto:contact@jurisjobs.ro" style="color:#03170c;">contact@jurisjobs.ro</a>.
           </p>
         </td></tr>
 

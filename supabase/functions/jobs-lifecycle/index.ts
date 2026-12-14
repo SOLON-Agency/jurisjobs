@@ -11,6 +11,7 @@
  */
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { siteUrlFromEnv } from "../_shared/app-brand.ts";
 import { getSecretKey, internalHeaders } from "../_shared/keys.ts";
 
 interface JobRow { id: string; title: string; slug: string; }
@@ -83,7 +84,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     { auth: { persistSession: false } }
   );
 
-  const siteUrl = (Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "https://legaljobs.ro").replace(/\/$/, "");
+  const siteUrl = siteUrlFromEnv();
   const now = new Date().toISOString();
   const result: LifecycleResult = { published: 0, expired: 0, errors: [] };
 

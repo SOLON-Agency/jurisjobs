@@ -5,7 +5,7 @@
  *
  * Required env vars (set as Supabase secrets):
  *   RESEND_API_KEY  — API key from https://resend.com/api-keys
- *   RESEND_FROM     — verified sender, e.g. "LegalJobs <noreply@yourdomain.com>"
+ *   RESEND_FROM     — verified sender, e.g. "JurisJobs <noreply@yourdomain.com>"
  */
 
 export interface ResendEmailOptions {

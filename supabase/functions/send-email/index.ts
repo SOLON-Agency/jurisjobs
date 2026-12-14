@@ -1,7 +1,7 @@
 /**
  * send-email — Supabase Edge Function
  *
- * Handles all transactional emails for LegalJobs via the Resend HTTP API.
+ * Handles all transactional emails for JurisJobs via the Resend HTTP API.
  * The caller must supply a valid Supabase JWT in the Authorization header
  * (this happens automatically when using supabase.functions.invoke() with an
  * authenticated client). All database queries run under the user's JWT so
@@ -9,8 +9,8 @@
  *
  * Required Supabase secrets (set with `supabase secrets set`):
  *   RESEND_API_KEY        — Resend API key
- *   RESEND_FROM           — verified sender, e.g. "LegalJobs <noreply@yourdomain.com>"
- *   NEXT_PUBLIC_SITE_URL  — canonical origin, e.g. "https://legaljobs.ro"
+ *   RESEND_FROM           — verified sender, e.g. "JurisJobs <noreply@yourdomain.com>"
+ *   NEXT_PUBLIC_SITE_URL  — canonical origin, e.g. "https://jurisjobs.ro"
  *
  * Supported events (send in the JSON body as `event`):
  *   "profile_updated"           — profile-update confirmation to the user
@@ -24,6 +24,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, handleCors } from "../_shared/cors.ts";
 import { getPublishableKey } from "../_shared/keys.ts";
+import { siteNameFromEnv } from "../_shared/app-brand.ts";
 import { buildEmail, detailRow, infoTable } from "../_shared/email-templates.ts";
 import { sendResendEmail } from "../_shared/resend.ts";
 
@@ -289,7 +290,7 @@ Deno.serve(async (req: Request) => {
   const siteUrl = (
     Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "http://localhost:3000"
   ).replace(/\/$/, "");
-  const siteName = Deno.env.get("SITE_NAME") ?? "LegalJobs";
+  const siteName = siteNameFromEnv();
 
   const authHeader = req.headers.get("Authorization");
   if (!authHeader) {
