@@ -3,10 +3,26 @@
  *
  * Deno-compatible — no Node.js SDK required.
  *
+ * Every send is gated by `isEmailSendingEnabled()` (single Vercel `emails-enabled` flag,
+ * fail-closed to `false`) as a defense-in-depth safety net.
+ *
  * Required env vars (set as Supabase secrets):
- *   RESEND_API_KEY  — API key from https://resend.com/api-keys
- *   RESEND_FROM     — verified sender, e.g. "JurisJobs <noreply@yourdomain.com>"
+ *   RESEND_API_KEY       — API key from https://resend.com/api-keys
+ *   RESEND_FROM          — verified sender, e.g. "JurisJobs <noreply@yourdomain.com>"
+ *   NEXT_PUBLIC_SITE_URL — public app origin used to read the Vercel flag
+ *   INTERNAL_FLAG_SECRET — shared secret for /api/internal/flags/emails
  */
+
+import { isEmailSendingEnabled } from "./email-flag.ts";
+
+export class EmailsDisabledError extends Error {
+  readonly code = "EMAILS_DISABLED" as const;
+
+  constructor(message = "Outgoing emails are disabled via the emails-enabled feature flag.") {
+    super(message);
+    this.name = "EmailsDisabledError";
+  }
+}
 
 export interface ResendEmailOptions {
   to: string | string[];
@@ -33,11 +49,15 @@ export interface ResendTemplateEmailOptions {
 
 /**
  * Sends a single HTML email via the Resend HTTP API.
- * Throws on API error so callers can decide how to handle it.
+ * Throws EmailsDisabledError when `emails-enabled` is off, or Error on API error.
  */
 export async function sendResendEmail(
   options: ResendEmailOptions
 ): Promise<{ id: string }> {
+  if (!(await isEmailSendingEnabled())) {
+    throw new EmailsDisabledError();
+  }
+
   const apiKey = Deno.env.get("RESEND_API_KEY")?.trim();
   const from = Deno.env.get("RESEND_FROM")?.trim();
 
@@ -79,6 +99,10 @@ export async function sendResendEmail(
 export async function sendResendTemplateEmail(
   options: ResendTemplateEmailOptions
 ): Promise<{ id: string }> {
+  if (!(await isEmailSendingEnabled())) {
+    throw new EmailsDisabledError();
+  }
+
   const apiKey = Deno.env.get("RESEND_API_KEY")?.trim();
   const from = Deno.env.get("RESEND_FROM")?.trim();
 

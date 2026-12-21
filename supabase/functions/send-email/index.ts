@@ -26,7 +26,8 @@ import { corsHeaders, handleCors } from "../_shared/cors.ts";
 import { getPublishableKey } from "../_shared/keys.ts";
 import { siteNameFromEnv } from "../_shared/app-brand.ts";
 import { buildEmail, detailRow, infoTable } from "../_shared/email-templates.ts";
-import { sendResendEmail } from "../_shared/resend.ts";
+import { EmailsDisabledError, sendResendEmail } from "../_shared/resend.ts";
+import { isEmailSendingEnabled } from "../_shared/email-flag.ts";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -330,6 +331,21 @@ Deno.serve(async (req: Request) => {
     });
   }
 
+  if (!(await isEmailSendingEnabled())) {
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        emailsSent: false,
+        skipped: true,
+        reason: "emails_disabled",
+      }),
+      {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      }
+    );
+  }
+
   try {
     switch (body.event) {
       case "profile_updated":
@@ -396,6 +412,20 @@ Deno.serve(async (req: Request) => {
         });
     }
   } catch (err) {
+    if (err instanceof EmailsDisabledError) {
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          emailsSent: false,
+          skipped: true,
+          reason: "emails_disabled",
+        }),
+        {
+          status: 200,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
     console.error("send-email error:", err);
     // Return 200 so callers can fire-and-forget without unhandled rejections.
     return new Response(

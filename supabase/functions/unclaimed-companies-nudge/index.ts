@@ -20,6 +20,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, handleCors } from "../_shared/cors.ts";
 import { getSecretKey, internalHeaders } from "../_shared/keys.ts";
+import { isEmailSendingEnabled } from "../_shared/email-flag.ts";
 import { buildEmail, detailRow, infoTable } from "../_shared/email-templates.ts";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -80,8 +81,9 @@ function notificationsUrl(): string {
   return `${Deno.env.get("SUPABASE_URL")!}/functions/v1/notifications`;
 }
 
-// deno-lint-ignore no-explicit-any
-async function invokeNotifications(body: Record<string, unknown>): Promise<void> {
+async function invokeNotifications(
+  body: Record<string, unknown>
+): Promise<{ ok?: boolean; sent?: boolean; skipped?: string }> {
   const res = await fetch(notificationsUrl(), {
     method: "POST",
     headers: internalHeaders(),
@@ -91,6 +93,7 @@ async function invokeNotifications(body: Record<string, unknown>): Promise<void>
     const text = await res.text().catch(() => res.statusText);
     throw new Error(`notifications invoke failed ${res.status}: ${text}`);
   }
+  return (await res.json().catch(() => ({}))) as { ok?: boolean; sent?: boolean; skipped?: string };
 }
 
 /**
@@ -137,6 +140,20 @@ Deno.serve(async (req: Request): Promise<Response> => {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+  }
+
+  if (!(await isEmailSendingEnabled())) {
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        processed: 0,
+        skipped: 0,
+        emailsSkipped: true,
+        reason: "emails_disabled",
+        errors: [],
+      }),
+      { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
   }
 
   const serviceKey = getSecretKey();
@@ -262,7 +279,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         siteUrl,
       });
 
-      await invokeNotifications({
+      const notifRes = await invokeNotifications({
         to_email: company.email,
         to_name: company.name,
         channel: "email",
@@ -271,7 +288,12 @@ Deno.serve(async (req: Request): Promise<Response> => {
         idempotency_key: `unclaimed-nudge/${company.id}/${today.toISOString().slice(0, 10)}`,
       });
 
-      // Log the nudge
+      if (notifRes.sent !== true) {
+        result.skipped++;
+        continue;
+      }
+
+      // Log the nudge only when email was actually sent
       await adminClient.from("company_claim_nudge_log").insert({
         company_id: company.id,
         sent_to: company.email,
