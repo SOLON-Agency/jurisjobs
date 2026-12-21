@@ -226,3 +226,26 @@ Preview Vercel env sets `NEXT_PUBLIC_TITLE_PREFIX=[TEST]`. Local `env:sync` on b
 - [`README.md`](../README.md) — onboarding
 - [`src/AGENTS.md`](../src/AGENTS.md) — code conventions
 - [`src/PATTERNS.md`](../src/PATTERNS.md) — page-title pattern index
+
+---
+
+## Outgoing email kill switch (`emails-enabled`)
+
+All outgoing transactional, notification, newsletter, and cron emails are gated behind a single boolean Vercel feature flag: **`emails-enabled`** (`src/flags.ts` → `emailsEnabledFlag`, default `false` / fail-closed).
+
+### How it works across layers
+
+1. **Next.js (Vercel)**: evaluates `emailsEnabledFlag` via `@flags-sdk/vercel` (`src/lib/email-feature.ts` → `getEmailsEnabled()`).
+2. **Internal flag endpoint**: `GET /api/internal/flags/emails` returns `{ enabled: boolean }` with `Cache-Control: no-store`, authenticated via the `x-internal-flag-secret` header against `INTERNAL_FLAG_SECRET` (constant-time SHA-256 + `timingSafeEqual`).
+3. **Supabase Edge Functions (Deno)**: `supabase/functions/_shared/email-flag.ts` (`isEmailSendingEnabled()`) queries `${NEXT_PUBLIC_SITE_URL}/api/internal/flags/emails` with a 3-second timeout and **fails closed to `false`** on missing config, non-200 status, timeout, or network error.
+   - **Defense-in-depth**: `supabase/functions/_shared/resend.ts` enforces `isEmailSendingEnabled()` inside both `sendResendEmail` and `sendResendTemplateEmail`.
+   - **Clean skip behavior**: `send-email`, `notifications` (strips `"email"` channel while preserving in-app feed & browser push), `newsletter-notify` (skips without setting `blog_posts.notified_at`), `unclaimed-companies-nudge` (exits early without logging `company_claim_nudge_log`), and `alerts-job-match` (does not advance `alerts.last_sent_at` when email is skipped).
+
+### Required secrets
+
+| Secret | Where to set | Purpose |
+|--------|--------------|---------|
+| `INTERNAL_FLAG_SECRET` | Vercel (Production, Preview, Development) + Supabase Edge Function secrets | Shared secret authenticating Edge Function requests to `/api/internal/flags/emails` |
+| `NEXT_PUBLIC_SITE_URL` | Supabase Edge Function secrets (already set) | Production app origin (e.g. `https://jurisjobs.ro`) |
+
+Because `test` and `main` share one Supabase project (`uccivcdtfpevtykirkuw`), toggling `emails-enabled` in **Vercel Production** controls all Supabase Edge Functions and cron jobs.

@@ -91,7 +91,7 @@ export function EdgeFunctionsClient() {
   const [notifIdempotencyKey, setNotifIdempotencyKey] = useState("");
   const [notifPending, setNotifPending] = useState(false);
   const [notifResult, setNotifResult] = useState<string | null>(null);
-  const [notifSeverity, setNotifSeverity] = useState<"success" | "error">("success");
+  const [notifSeverity, setNotifSeverity] = useState<"success" | "warning" | "error">("success");
 
   const [sendEvent, setSendEvent] = useState<SendEmailEventValue>("custom_email");
   const [sendCompanySource, setSendCompanySource] = useState<IdSource>("list");
@@ -102,7 +102,7 @@ export function EdgeFunctionsClient() {
   const [sendBody, setSendBody] = useState("Mesaj de test send-email.");
   const [sendPending, setSendPending] = useState(false);
   const [sendResult, setSendResult] = useState<string | null>(null);
-  const [sendSeverity, setSendSeverity] = useState<"success" | "error">("success");
+  const [sendSeverity, setSendSeverity] = useState<"success" | "warning" | "error">("success");
 
   const loadData = useCallback(async () => {
     if (!user?.id) return;
@@ -238,9 +238,20 @@ export function EdgeFunctionsClient() {
         setNotifResult(formatInvokeResult(data, error));
         return;
       }
-      const payload = data as { ok?: boolean; sent?: boolean; error?: string; skipped?: string } | null;
+      const payload = data as {
+        ok?: boolean;
+        sent?: boolean;
+        error?: string;
+        skipped?: string;
+        emailsSkipped?: boolean;
+      } | null;
       if (payload && payload.ok === false) {
         setNotifSeverity("error");
+        setNotifResult(formatInvokeResult(data, null));
+        return;
+      }
+      if (payload?.skipped || payload?.emailsSkipped) {
+        setNotifSeverity("warning");
         setNotifResult(formatInvokeResult(data, null));
         return;
       }
@@ -296,14 +307,20 @@ export function EdgeFunctionsClient() {
         setSendResult(formatInvokeResult(data, error));
         return;
       }
-      const payload = data as { ok?: boolean; emailsSent?: boolean; error?: string } | null;
+      const payload = data as {
+        ok?: boolean;
+        emailsSent?: boolean;
+        skipped?: boolean;
+        reason?: string;
+        error?: string;
+      } | null;
       if (payload?.error) {
         setSendSeverity("error");
         setSendResult(formatInvokeResult(data, null));
         return;
       }
       if (payload?.emailsSent === false) {
-        setSendSeverity("error");
+        setSendSeverity(payload.skipped ? "warning" : "error");
         setSendResult(formatInvokeResult(data, null));
         return;
       }

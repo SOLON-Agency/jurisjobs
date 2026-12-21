@@ -42,6 +42,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, handleCors } from "../_shared/cors.ts";
 import { sendResendEmail, isResendConfigured } from "../_shared/resend.ts";
+import { isEmailSendingEnabled } from "../_shared/email-flag.ts";
 import { siteNameFromEnv } from "../_shared/app-brand.ts";
 import { buildEmail } from "../_shared/email-templates.ts";
 import {
@@ -171,24 +172,30 @@ async function dispatchToRecipient(
   userId: string,
   // deno-lint-ignore no-explicit-any
   data: Record<string, any>,
+  emailsEnabled: boolean,
   channelOverride?: NotificationChannel[],
   idempotencyKey?: string
-): Promise<void> {
+): Promise<{ emailSkipped: boolean }> {
   const prefs = await loadProfilePrefs(adminClient, userId);
   const tpl = getTemplate(type);
   if (!tpl) {
     console.warn(`notifications: no template found for type "${type}"`);
-    return;
+    return { emailSkipped: false };
   }
 
   const dataWithSite = { ...data, site_url: siteUrl };
 
-  const activeChannels: NotificationChannel[] = channelOverride
+  const requestedChannels: NotificationChannel[] = channelOverride
     ? channelOverride
     : (["email", "browser", "sms"] as NotificationChannel[]).filter((ch) => {
         const channelOn = ch === "email" ? prefs.email : ch === "sms" ? prefs.sms : prefs.browser;
         return channelOn && isChannelEnabled(prefs.notification_preferences, type, ch);
       });
+
+  const emailSkipped = !emailsEnabled && requestedChannels.includes("email");
+  const activeChannels: NotificationChannel[] = emailsEnabled
+    ? requestedChannels
+    : requestedChannels.filter((ch) => ch !== "email");
 
   // Email
   if (activeChannels.includes("email") && prefs.email_address) {
@@ -236,7 +243,12 @@ async function dispatchToRecipient(
 
   // Always insert feed row
   const inApp = tpl.buildInApp(dataWithSite);
-  await insertFeedRow(adminClient, userId, inApp.title, inApp.body, type, { ...inApp.data, _channels_sent: activeChannels });
+  await insertFeedRow(adminClient, userId, inApp.title, inApp.body, type, {
+    ...inApp.data,
+    _channels_sent: activeChannels,
+    ...(emailSkipped ? { _email_skipped: "emails_disabled" } : {}),
+  });
+  return { emailSkipped };
 }
 
 // ─── Main handler ─────────────────────────────────────────────────────────────
@@ -272,6 +284,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   const siteUrl = (Deno.env.get("NEXT_PUBLIC_SITE_URL") ?? "http://localhost:3000").replace(/\/$/, "");
   const adminClient = createClient(supabaseUrl(), serviceKey(), { auth: { persistSession: false } });
+  const emailsEnabled = await isEmailSendingEnabled();
 
   // ── Typed mode (new API) ──────────────────────────────────────────────────
   if (typeof payload.type === "string") {
@@ -296,16 +309,25 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
     const results = await Promise.allSettled(
       recipients.map((uid) =>
-        dispatchToRecipient(adminClient, siteUrl, type, uid, data, channelOverride, idempotencyKey)
+        dispatchToRecipient(adminClient, siteUrl, type, uid, data, emailsEnabled, channelOverride, idempotencyKey)
       )
     );
 
     const errors = results.filter((r) => r.status === "rejected").map((r) =>
       r.status === "rejected" ? String(r.reason) : ""
     );
+    const anyEmailSkipped = results.some(
+      (r) => r.status === "fulfilled" && r.value.emailSkipped
+    );
 
     return new Response(
-      JSON.stringify({ ok: true, sent: recipients.length - errors.length, total: recipients.length, errors }),
+      JSON.stringify({
+        ok: true,
+        sent: recipients.length - errors.length,
+        total: recipients.length,
+        ...(anyEmailSkipped ? { emailsSkipped: true, reason: "emails_disabled" } : {}),
+        errors,
+      }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
@@ -338,6 +360,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   // Legacy recipient (single user_id, email only)
   if (payload.recipient && !to_email) {
+    if (!emailsEnabled) {
+      return new Response(JSON.stringify({ ok: true, sent: false, skipped: "emails_disabled" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     const prefs = await loadProfilePrefs(adminClient, payload.recipient as string);
     if (!prefs.email) {
       return new Response(JSON.stringify({ ok: true, sent: false, skipped: "email notifications disabled" }), {
@@ -371,6 +398,11 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
 
   // Direct-address branch
+  if (!emailsEnabled) {
+    return new Response(JSON.stringify({ ok: true, sent: false, skipped: "emails_disabled" }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
   if (!isResendConfigured()) {
     return new Response(JSON.stringify({ ok: true, sent: false, skipped: "Resend not configured" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -24,6 +24,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { corsHeaders, handleCors } from "../_shared/cors.ts";
 import { getPublishableKey, getSecretKey } from "../_shared/keys.ts";
+import { isEmailSendingEnabled } from "../_shared/email-flag.ts";
 import { buildEmail } from "../_shared/email-templates.ts";
 
 const CHUNK_SIZE = 100;
@@ -114,6 +115,13 @@ Deno.serve(async (req: Request) => {
     return new Response(
       JSON.stringify({ ok: false, error: "Admin role required" }),
       { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    );
+  }
+
+  if (!(await isEmailSendingEnabled())) {
+    return new Response(
+      JSON.stringify({ ok: true, sent: 0, skipped: true, reason: "emails_disabled" }),
+      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
 

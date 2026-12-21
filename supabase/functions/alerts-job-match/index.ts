@@ -34,7 +34,7 @@ interface JobRow {
 async function invokeNotifications(
   supabaseUrl: string,
   body: Record<string, unknown>
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; emailsSkipped?: boolean; error?: string }> {
   const res = await fetch(`${supabaseUrl}/functions/v1/notifications`, {
     method: "POST",
     headers: internalHeaders(),
@@ -43,9 +43,9 @@ async function invokeNotifications(
   const text = await res.text();
   let parsed: Record<string, unknown> = {};
   try { parsed = JSON.parse(text) as Record<string, unknown>; } catch { /* non-JSON */ }
-  const out = parsed as { ok?: boolean; error?: string };
+  const out = parsed as { ok?: boolean; emailsSkipped?: boolean; error?: string };
   if (!res.ok) return { ok: false, error: out.error ?? text ?? res.statusText };
-  return { ok: true };
+  return { ok: true, emailsSkipped: out.emailsSkipped };
 }
 
 Deno.serve(async (req: Request): Promise<Response> => {
@@ -175,11 +175,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
         });
 
         if (result.ok) {
-          sent++;
-          await serviceClient
-            .from("alerts")
-            .update({ last_sent_at: new Date().toISOString() })
-            .eq("id", alert.id);
+          if (!result.emailsSkipped) {
+            sent++;
+            await serviceClient
+              .from("alerts")
+              .update({ last_sent_at: new Date().toISOString() })
+              .eq("id", alert.id);
+          }
         } else {
           errors.push(`alert ${alert.id}: ${result.error ?? "unknown"}`);
         }

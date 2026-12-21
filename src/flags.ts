@@ -32,3 +32,25 @@ export const favouritesFlag = flag<boolean>({
         },
       }),
 });
+
+/**
+ * Master kill switch for all outgoing emails (Next.js, Supabase Edge Functions, and cron jobs).
+ * Fail-closed: defaults to `false` (Off) when `FLAGS` is missing or evaluation fails.
+ */
+export const emailsEnabledFlag = flag<boolean>({
+  key: "emails-enabled",
+  description:
+    "Master kill switch for all outgoing emails from JurisJobs (Next.js, Supabase Edge Functions, and cron jobs).",
+  defaultValue: false,
+  options: [
+    { value: false, label: "Off" },
+    { value: true, label: "On" },
+  ],
+  ...(hasVercelFlagsEnv()
+    ? { adapter: vercelAdapter() }
+    : {
+        async decide() {
+          return false;
+        },
+      }),
+});
